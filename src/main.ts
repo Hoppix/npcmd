@@ -49,9 +49,26 @@ const occupationMapping = new Map<string, number>([
   ["entertainer", 6],
 ]);
 
+const argumentMappings = [genderMapping, raceMapping, professionMapping, occupationMapping];
+
+function getUsage(): string {
+  const [genders, races, professions, occupations] = argumentMappings.map(
+    (mapping) => [...mapping.keys()].join(", ")
+  );
+
+  return `Usage: npcmd [gender] [race] [occupation]
+
+Creates a random npc as a markdown file in the current directory.
+All arguments are optional and can be given in any order.
+
+gender:      ${genders}
+race:        ${races}
+occupation:  ${professions}, ${occupations}`;
+}
+
 function getTemplated(npc: Npc): string {
  return `
-# [[${npc.description.name}]]
+# ${npc.description.name}
  
 ## description
  
@@ -129,12 +146,25 @@ function parseArgs(args: Array<string>): NpcGenerateOptions {
 }
 
 function main() {
-  const args: Array<string> = process.argv;
+  const args: Array<string> = process.argv.slice(2);
+
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(getUsage());
+    return;
+  }
+
+  const unknown = args.filter((arg) => !argumentMappings.some((mapping) => mapping.has(arg)));
+  if (unknown.length > 0) {
+    console.error(`Unknown argument: ${unknown.join(", ")}\n\n${getUsage()}`);
+    process.exitCode = 1;
+    return;
+  }
+
   const options: NpcGenerateOptions = parseArgs(args);
   const npc = generate({ npcOptions: options});
   const markdown = getTemplated(npc.npc)
 
-  const filePath = path.join(process.cwd(), `${npc.npc.description.name}.md`.replace(" ", "_"));
+  const filePath = path.join(process.cwd(), `${npc.npc.description.name}.md`.replace(/ /g, "_"));
   writeMarkdownFile(filePath, markdown)
 }
 
